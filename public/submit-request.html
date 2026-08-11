@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit a Request — Smart City Platform</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="brand">
+            <span class="eyebrow">Municipal Services</span>
+            <h2>Smart City</h2>
+        </div>
+        <nav>
+            <a href="submit-request.html" class="active">Submit Request</a>
+        </nav>
+        <a href="#" class="logout-link" onclick="App.logout()">Sign Out</a>
+    </div>
+
+    <div class="content">
+        <div class="top-user-bar" id="userBar"></div>
+
+        <div class="page-header">
+            <div>
+                <span class="eyebrow">New Report</span>
+                <h1>Submit a Service Request</h1>
+                <p class="subtitle">Tell us what's wrong and where — the relevant department will follow up.</p>
+            </div>
+        </div>
+
+        <div class="table-wrap" style="padding: 26px 28px; margin-bottom: 34px;">
+            <form id="requestForm">
+                <label for="title">Request Title</label>
+                <input type="text" id="title" placeholder="e.g. Streetlight not working" required>
+
+                <label for="category">Category</label>
+                <select id="category" required>
+                    <option value="" disabled selected>Select a category</option>
+                    <option>Electricity</option>
+                    <option>Traffic</option>
+                    <option>Roads</option>
+                    <option>Waste</option>
+                    <option>Water</option>
+                    <option>Other</option>
+                </select>
+
+                <label for="location">Location</label>
+                <input type="text" id="location" placeholder="Street or landmark" required>
+
+                <label for="description">Description</label>
+                <textarea id="description" rows="4" placeholder="Describe the issue in detail" required></textarea>
+
+                <button type="submit" class="btn-amber" style="margin-top:20px;">Submit Request</button>
+            </form>
+            <div id="msg" class="message message-error"></div>
+        </div>
+
+        <span class="eyebrow">Your Reports</span>
+        <h2 style="margin-bottom:16px;">Request History</h2>
+        <div id="ticketList" class="ticket-list"></div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        const user = App.requireCitizen();
+        if (user) {
+            document.getElementById("userBar").innerHTML =
+                `Signed in as <strong>${App.escapeHtml(user.name)}</strong> · ${App.escapeHtml(user.location)}`;
+        }
+
+        const msgEl = document.getElementById("msg");
+
+        async function loadMyRequests() {
+            const list = document.getElementById("ticketList");
+            try {
+                const requests = await App.apiFetch("/requests/my");
+
+                if (requests.length === 0) {
+                    list.innerHTML = `
+                        <div class="empty-state">
+                            <h3>No requests yet</h3>
+                            <p>Submit your first report using the form above.</p>
+                        </div>`;
+                    return;
+                }
+
+                list.innerHTML = requests.map(r => `
+                    <div class="ticket ${r.status === 'Resolved' ? 'resolved' : ''}">
+                        <div>
+                            <span class="ticket-id">#${r._id.slice(-6).toUpperCase()} · ${App.escapeHtml(r.category)}</span>
+                            <h3>${App.escapeHtml(r.title)}</h3>
+                            <div class="ticket-meta">${App.escapeHtml(r.location)} · Filed ${App.formatDate(r.createdAt)}</div>
+                        </div>
+                        <span class="${App.statusBadgeClass(r.status)}">${r.status}</span>
+                    </div>
+                `).join("");
+            } catch (err) {
+                list.innerHTML = `<div class="empty-state"><h3>Couldn't load your requests</h3><p>${App.escapeHtml(err.message)}</p></div>`;
+            }
+        }
+
+        document.getElementById("requestForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            App.hideMessage(msgEl);
+
+            try {
+                await App.apiFetch("/requests/add", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        title: document.getElementById("title").value,
+                        category: document.getElementById("category").value,
+                        location: document.getElementById("location").value,
+                        description: document.getElementById("description").value
+                    })
+                });
+
+                document.getElementById("requestForm").reset();
+                App.showMessage(msgEl, "Request submitted successfully.", "success");
+                loadMyRequests();
+            } catch (err) {
+                App.showMessage(msgEl, err.message);
+            }
+        });
+
+        loadMyRequests();
+    </script>
+</body>
+</html>

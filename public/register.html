@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account — Smart City Platform</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <div class="auth-shell">
+        <div class="auth-card">
+            <span class="eyebrow">Municipal Services</span>
+            <h1>Create Citizen Account</h1>
+            <p class="tagline">Register once to submit and track service requests.</p>
+
+            <form id="registerForm">
+                <label for="name">Full Name</label>
+                <input type="text" id="name" placeholder="Full name" required>
+
+                <label for="email">Email</label>
+                <input type="email" id="email" placeholder="you@example.com" required>
+
+                <label for="phone">Phone</label>
+                <input type="text" id="phone" placeholder="05xxxxxxxx" required>
+
+                <label for="location">Area / Neighborhood</label>
+                <input type="text" id="location" placeholder="e.g. Ein Sara" required>
+
+                <label for="password">Password</label>
+                <input type="password" id="password" placeholder="At least 6 characters" required minlength="6">
+
+                <button type="submit" class="btn-amber btn-block" style="margin-top:20px;">Create Account</button>
+            </form>
+
+            <div id="msg" class="message message-error"></div>
+
+            <p class="auth-switch">Already have an account? <a href="login.html">Sign in</a></p>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        const msgEl = document.getElementById("msg");
+
+        document.getElementById("registerForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            App.hideMessage(msgEl);
+
+            try {
+                const data = await App.apiFetch("/auth/register", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        name: document.getElementById("name").value,
+                        email: document.getElementById("email").value,
+                        phone: document.getElementById("phone").value,
+                        location: document.getElementById("location").value,
+                        password: document.getElementById("password").value
+                    })
+                });
+
+                App.setSession(data.token, data.user);
+                window.location.href = "submit-request.html";
+            } catch (err) {
+                App.showMessage(msgEl, err.message);
+            }
+        });
+    </script>
+</body>
+</html>

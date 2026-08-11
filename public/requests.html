@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Requests — Smart City Platform</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="brand">
+            <span class="eyebrow">Staff Console</span>
+            <h2>Smart City</h2>
+        </div>
+        <nav>
+            <a href="dashboard.html" data-nav>Dashboard</a>
+            <a href="citizens.html" data-nav>Citizens</a>
+            <a href="requests.html" data-nav>Requests</a>
+            <a href="analytics.html" data-nav>Analytics</a>
+        </nav>
+        <a href="#" class="logout-link" onclick="App.logout()">Sign Out</a>
+    </div>
+
+    <div class="content">
+        <div class="top-user-bar" id="userBar"></div>
+
+        <div class="page-header">
+            <div>
+                <span class="eyebrow">Case Queue</span>
+                <h1>Service Requests</h1>
+                <p class="subtitle">Update a request's status as it moves through resolution.</p>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Citizen</th>
+                        <th>Title</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Status</th>
+                        <th>Filed</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="requestsTable"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        const user = App.requireAdmin();
+        if (user) {
+            document.getElementById("userBar").innerHTML = `Signed in as <strong>${App.escapeHtml(user.username)}</strong>`;
+        }
+        App.highlightActiveNav();
+
+        async function loadRequests() {
+            const table = document.getElementById("requestsTable");
+            try {
+                const requests = await App.apiFetch("/requests");
+
+                if (requests.length === 0) {
+                    table.innerHTML = `<tr><td colspan="7">No requests submitted yet.</td></tr>`;
+                    return;
+                }
+
+                table.innerHTML = requests.map(r => `
+                    <tr>
+                        <td>${App.escapeHtml(r.citizenName)}</td>
+                        <td>${App.escapeHtml(r.title)}</td>
+                        <td>${App.escapeHtml(r.category)}</td>
+                        <td>${App.escapeHtml(r.location)}</td>
+                        <td><span class="${App.statusBadgeClass(r.status)}">${r.status}</span></td>
+                        <td>${App.formatDate(r.createdAt)}</td>
+                        <td class="actions-cell">
+                            <select class="pill-select" onchange="updateStatus('${r._id}', this.value)">
+                                <option value="" disabled selected>Set status</option>
+                                <option value="Pending" ${r.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                                <option value="In Progress" ${r.status === 'In Progress' ? 'selected' : ''}>In Progress</option>
+                                <option value="Resolved" ${r.status === 'Resolved' ? 'selected' : ''}>Resolved</option>
+                            </select>
+                            <button class="btn-danger" onclick="deleteRequest('${r._id}')">Delete</button>
+                        </td>
+                    </tr>
+                `).join("");
+            } catch (err) {
+                table.innerHTML = `<tr><td colspan="7">Couldn't load requests: ${App.escapeHtml(err.message)}</td></tr>`;
+            }
+        }
+
+        async function updateStatus(id, status) {
+            try {
+                await App.apiFetch(`/requests/update/${id}`, {
+                    method: "PUT",
+                    body: JSON.stringify({ status })
+                });
+                loadRequests();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        async function deleteRequest(id) {
+            if (!confirm("Delete this request? This cannot be undone.")) return;
+            try {
+                await App.apiFetch(`/requests/delete/${id}`, { method: "DELETE" });
+                loadRequests();
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        loadRequests();
+    </script>
+</body>
+</html>
